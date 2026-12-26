@@ -189,7 +189,8 @@ bu = R["budget"]
 st.plotly_chart(build_budget(bu), width="stretch", key="budget_chart")
 st.info(f"Bei {bu['s']} Abteilungen zu {bu['m']} Personen und {bu['w']} Runden bleiben nach 0,3, 3 und 30 Mio. Zugvorschlägen mindestens "
         f"{bu['rows'][0]['rest_min']}, {bu['rows'][1]['rest_min']} und {bu['rows'][2]['rest_min']} Wiederholungen übrig (Minimum der {len(bu['rows'][0]['rest'])} Zufalls-Seeds; "
-        f"Summe über die Zufalls-Seeds {sum(bu['rows'][0]['rest'])}, {sum(bu['rows'][1]['rest'])} und {sum(bu['rows'][2]['rest'])}).")
+        f"Summe über die Zufalls-Seeds {sum(bu['rows'][0]['rest'])}, {sum(bu['rows'][1]['rest'])} und {sum(bu['rows'][2]['rest'])}). "
+        f"Die Runden 1 bis {bu['w'] - 1} werden vorher mit je höchstens {R['meta']['sa_iters'] // 1_000_000} Mio. Zugvorschlägen aufgebaut; 0,3, 3 und 30 Mio. gelten nur für den Schritt auf {bu['w']} Runden (er tauscht in allen {bu['w']} Runden).")
 
 st.markdown("---")
 
@@ -206,7 +207,7 @@ with st.expander("🔧 Wie wir das erreichen – vollständiger Methodenvergleic
 | **Greedy** | Jede Runde ist eine zulässige Runde bezüglich aller früheren (Tiefensuche mit Zurücksetzen, Knotenlimit) | Findet zu jedem Stand eine zulässige Runde, wenn die Tiefensuche sie innerhalb des Knotenlimits findet | Frühe Runden verbauen spätere; in den Größen 6×7, 6×8 und 4×10 endet die Suche meist am Knotenlimit statt vollständig |
 | **Annealing** | Runden schrittweise hinzufügen; Personen derselben Abteilung zwischen Tischen tauschen, bis keine Wiederholung bleibt | Findet Pläne ohne Struktur | Feste Temperatur 0,25, kein Abkühlplan; bleibt ab etwa 20 bis 25 Personen meist vor der Schranke stehen; mehr Zugvorschläge senken die Zahl der Wiederholungen nur langsam |
 | **Körper-Konstruktion** | Person i der Abteilung d sitzt in Runde r an Tisch t, wenn i = t + r·d in einem Körper mit m Elementen | Erreicht die Schranke m, jedes Fremdpaar genau einmal | Braucht m als Primzahlpotenz (2, 3, 4, 5, 7, 8, 9, 11, 13) und s ≤ m |
-| **Auffüllen und Streichen** | Konstruktion für die nächste Körperordnung q ≥ m, dann in jeder Abteilung die Personen mit Nummer ≥ m streichen | q > m Runden ohne Wiederholung, auch wenn m kein Körper ist | Mehr Tische (q statt m), Tische mit bis zu q − m Personen weniger; Einzelpersonen am Tisch möglich (bei s = 2, s > m und sehr ungleichen Abteilungen) |
+| **Auffüllen und Streichen** | Konstruktion für die nächste Körperordnung q ≥ max(m, s), dann in jeder Abteilung die Personen mit Nummer ≥ m streichen | q Runden ohne Wiederholung (q ≥ m), auch wenn m kein Körper ist | Mehr Tische (q statt m), Tische mit bis zu q − m Personen weniger; Einzelpersonen am Tisch möglich (bei s = 2, s > m und sehr ungleichen Abteilungen) |
 """
         )
         st.markdown("**Annahmen:**")
@@ -258,18 +259,10 @@ $$\sum_{t} x_{r,d,i,t} = 1 \quad \forall r, d, i, \qquad \sum_{i} x_{r,d,i,t} = 
 
 $$\sum_{r} y_{r}^{(d,i),(e,j)} \le 1 \quad \forall\, d \ne e,\ i,\ j, \qquad y_{r}^{(d,i),(e,j)} \ge x_{r,d,i,t} + x_{r,e,j,t} - 1 \quad \forall r, t.$$
 
-| Symbol | Bedeutung |
-|---|---|
-| $s$ | Zahl der Abteilungen, zugleich Personen je Tisch |
-| $m$ | Personen je Abteilung, zugleich Tische je Runde |
-| $w$ | Zahl der Runden |
-| $x_{r,d,i,t}$ | Person $(d, i)$ sitzt in Runde $r$ an Tisch $t$ |
-| $y_{r}^{(d,i),(e,j)}$ | die beiden Personen sitzen in Runde $r$ an einem Tisch |
-
 Die erste Gleichung setzt jede Person genau einmal, die zweite besetzt an jedem Tisch genau eine Person je Abteilung; die Ungleichungen verbieten, dass sich ein Paar aus verschiedenen Abteilungen zweimal begegnet. Alle $x$ und $y$ sind 0/1-Variablen (für $y$ genügt $y \ge 0$); das Modell hat keine Zielfunktion, es entscheidet, ob $w$ Runden gehen, und die größte Rundenzahl ergibt sich durch Lösen für $w = 1, 2, \dots$. Es kennt nur $m$ Tische zu $s$ Plätzen; Auffüllen und Streichen liegt außerhalb dieses Modells.
 **Schranke:** Jede Person trifft je Runde genau eine Person jeder anderen Abteilung; nach $m$ Runden kennt sie alle, also gilt $w \le m$.
 **Körper-Konstruktion:** Für $m = q$ Primzahlpotenz und $s \le q$ sitzt $(d, i)$ in Runde $r$ an Tisch $t$, wenn $i = t + r \cdot d$ in $\mathrm{GF}(q)$; dann hat jedes Fremdpaar genau eine Runde gemeinsam ($w = m$).
-**Auffüllen und Streichen:** für $q \ge m$ die Konstruktion bilden und die Personen mit $i > m$ streichen; das gibt $q$ Runden ohne Wiederholung, aber bis zu $q$ Tische mit $s$ oder weniger Personen (bis zu $q - m$ weniger).
+**Auffüllen und Streichen:** für eine Körperordnung $q \ge \max(m, s)$ (die Demo nimmt die kleinste) die Konstruktion bilden und die Personen mit $i > m$ streichen; das gibt $q$ Runden ohne Wiederholung, aber bis zu $q$ Tische mit $s$ oder weniger Personen (bis zu $q - m$ weniger).
 Der Formelblock ist das vollständige Modell der exakten Entscheidung; der Löser fügt zusätzlich die Symmetriebrechung der README hinzu. Die Suchverfahren und die Konstruktion lösen dieselbe Aufgabe ohne Löser.
 """
     )
@@ -280,7 +273,7 @@ with st.expander("🚧 Wo die Annahmen enden"):
 - Das Modell kennt nur **gleich große Abteilungen**. Bei sehr ungleichen Abteilungen liefert Auffüllen und Streichen zwar ebenfalls keine Wiederholung, lässt aber Tische mit nur einer Person übrig (nicht gemessen in der App; ungleiche Abteilungen sind nicht umgesetzt).
 - **Wünsche und Sperrpaare** (wer unbedingt oder nie neben wem sitzen soll) sind nicht modelliert; ebenso **Sitznachbarn am runden Tisch** und Tische mit ungleicher Größe.
 - Dass die Feier mehr Tische und Tische mit weniger Personen **akzeptiert**, ist eine Annahme des Schalters, keine Messung. **Einzelpersonen am Tisch** entstehen beim Auffüllen auch bei gleich großen Abteilungen, etwa bei s = 2 (z. B. 2×6) oder s > m (z. B. 6×2); die App zeigt sie als Kennzahl.
-- Die Suche ist ein einfaches Annealing; andere Verfahren aus der Literatur (z. B. Tabu-Suche) können mehr Runden finden. Die Aussage „die Konstruktion liegt über dem Annealing“ gilt für das hier gemessene Annealing (feste Temperatur 0,25) mit den genannten Budgets.
+- Die Suche ist ein einfaches Annealing; andere Suchverfahren (z. B. Tabu-Suche) sind nicht gemessen; ob sie mehr Runden finden, ist offen. Die Aussage „die Konstruktion liegt über dem Annealing“ gilt für das hier gemessene Annealing (feste Temperatur 0,25) mit den genannten Budgets.
 - Bei Suche und Greedy ist das Budget eine Zahl von **Zugvorschlägen und Knoten, nicht von Sekunden**; nur der exakte Löser hat ein Zeitlimit in Sekunden. Wie lange ein Lauf dauert, hängt vom Rechner ab.
 """
     )
